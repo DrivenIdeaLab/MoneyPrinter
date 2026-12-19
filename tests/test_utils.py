@@ -36,7 +36,8 @@ def test_choose_random_song_returns_selected_mp3(monkeypatch, tmp_path: Path):
     ignored_file.write_text("ignore")
 
     monkeypatch.setattr(utils, "SONGS_DIR", songs_dir)
-    monkeypatch.setattr(utils.random, "choice", lambda songs: songs[0])
+    # iterdir() order is filesystem-dependent, so pick a deterministic element.
+    monkeypatch.setattr(utils.random, "choice", lambda songs: sorted(songs)[0])
 
     selected = utils.choose_random_song()
 
