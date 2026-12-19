@@ -24,6 +24,7 @@ dependencies = [
     "oauth2client",
     "sqlalchemy==2.0.36",
     "psycopg[binary]==3.2.3",
+    "edge-tts>=7.4.2",
 ]
 
 [dependency-groups]

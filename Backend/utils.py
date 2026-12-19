@@ -114,19 +114,22 @@ def check_env_vars() -> None:
     """
     Checks if the necessary environment variables are set.
 
-    Returns:
-        None
+    Requires TIKTOK_SESSION_ID and at least one stock-video API key
+    (PEXELS_API_KEY or PIXABAY_API_KEY), plus ImageMagick.
 
     Raises:
         SystemExit: If any required environment variables are missing.
     """
     try:
-        required_vars = ["PEXELS_API_KEY", "TIKTOK_SESSION_ID"]
         missing_vars = []
-        for var in required_vars:
-            value = os.getenv(var)
-            if value is None or len(value) == 0:
-                missing_vars.append(var)
+        tiktok_session = os.getenv("TIKTOK_SESSION_ID")
+        if tiktok_session is None or len(tiktok_session.strip()) == 0:
+            missing_vars.append("TIKTOK_SESSION_ID")
+
+        pexels_key = (os.getenv("PEXELS_API_KEY") or "").strip()
+        pixabay_key = (os.getenv("PIXABAY_API_KEY") or "").strip()
+        if not pexels_key and not pixabay_key:
+            missing_vars.append("PEXELS_API_KEY or PIXABAY_API_KEY")
 
         if missing_vars:
             missing_vars_str = ", ".join(missing_vars)
