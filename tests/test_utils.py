@@ -69,3 +69,25 @@ def test_resolve_imagemagick_binary_falls_back_to_path_lookup(monkeypatch):
     resolved = utils.resolve_imagemagick_binary()
 
     assert resolved == "/usr/local/bin/magick"
+
+
+def test_check_env_vars_accepts_pixabay_key_without_pexels(monkeypatch):
+    monkeypatch.setenv("TIKTOK_SESSION_ID", "dummy_session")
+    monkeypatch.setenv("PEXELS_API_KEY", "")
+    monkeypatch.setenv("PIXABAY_API_KEY", "real_pixabay_key")
+    monkeypatch.setattr(utils, "resolve_imagemagick_binary", lambda: "/usr/bin/convert")
+
+    utils.check_env_vars()
+
+
+def test_check_env_vars_exits_when_no_stock_video_key(monkeypatch):
+    monkeypatch.setenv("TIKTOK_SESSION_ID", "dummy_session")
+    monkeypatch.setenv("PEXELS_API_KEY", "")
+    monkeypatch.setenv("PIXABAY_API_KEY", "")
+    monkeypatch.setattr(utils, "resolve_imagemagick_binary", lambda: "/usr/bin/convert")
+
+    import pytest
+
+    with pytest.raises(SystemExit) as exc:
+        utils.check_env_vars()
+    assert exc.value.code == 1

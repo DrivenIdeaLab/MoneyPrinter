@@ -94,7 +94,11 @@ def run_generation_pipeline(
     for search_term in search_terms:
         guard_cancelled()
         found_urls = search_for_stock_videos(
-            search_term, os.getenv("PEXELS_API_KEY"), it, min_dur
+            search_term,
+            os.getenv("PEXELS_API_KEY"),
+            it,
+            min_dur,
+            pixabay_api_key=os.getenv("PIXABAY_API_KEY"),
         )
         for url in found_urls:
             if url not in video_urls:
