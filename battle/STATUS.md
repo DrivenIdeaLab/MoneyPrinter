@@ -3,7 +3,7 @@
 
 ## Current state
 - Phase: W1B3 Final Render complete & QC-verified (4/4 Quality Bar v2 Shorts #7-#10 ready for approve-first review; 0 public uploads)
-- Branch + PR: battle/w1b3-render — (PR #5 opening now)
+- Branch + PR: battle/w1b3-render — https://github.com/DrivenIdeaLab/MoneyPrinter/pull/5
 - Last verified run: `battle/w1b3_render_shorts.py` -> 4/4 Publish-Guard + Whisper + Copy-Consistency + live Amazon AU 200 PASS; `compileall Backend` + `pytest` -> 64 passed
 
 ## Costs (cumulative this battle)
