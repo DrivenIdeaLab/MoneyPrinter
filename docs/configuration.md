@@ -16,6 +16,9 @@ Use `.env.example` as your template.
 | Variable | Description | Default |
 |---|---|---|
 | `STOCK_VIDEO_PROVIDER` | Optional preferred stock video provider (`pixabay` or `pexels`). Auto-selects valid key and falls back if empty. | auto |
+| `TTS_PROVIDER` | Speech engine (`edge` for Microsoft Edge Neural TTS with exact word-boundary captions and TikTok fallback, or `tiktok`). | `edge` |
+| `EDGE_TTS_VOICE` | Neural voice name for `edge-tts` (e.g. `en-AU-WilliamNeural`, `en-AU-NatashaNeural`). | `en-AU-WilliamNeural` |
+| `EDGE_TTS_RATE` | Speaking rate adjustment for `edge-tts` (e.g. `+7%`). | `+7%` |
 | `IMAGEMAGICK_BINARY` | Absolute path to ImageMagick executable. If empty, auto-detected from `PATH`. | auto-detect |
 | `OLLAMA_BASE_URL` | Ollama server base URL used for model listing and chat generation. | `http://localhost:11434` |
 | `OLLAMA_MODEL` | Fallback model if frontend does not send a value. | `llama3.1:8b` |

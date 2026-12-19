@@ -16,6 +16,7 @@ from gpt import generate_metadata, generate_script, get_search_terms
 from logstream import log
 from search import search_for_stock_videos
 from tiktokvoice import tts
+from tts_engine import synthesize_speech, word_timings_to_srt
 from utils import (
     BASE_DIR,
     PROJECT_ROOT,
@@ -124,36 +125,29 @@ def run_generation_pipeline(
 
     guard_cancelled()
 
-    sentences = script.split(". ")
-    sentences = list(filter(lambda x: x != "", sentences))
-    paths = []
-
-    for sentence in sentences:
-        guard_cancelled()
-        current_tts_path = str(TEMP_DIR / f"{uuid4()}.mp3")
-        tts(sentence, voice, filename=current_tts_path)
-        audio_clip = AudioFileClip(current_tts_path)
-        paths.append(audio_clip)
-
-    final_audio = concatenate_audioclips(paths)
     tts_path = str(TEMP_DIR / f"{uuid4()}.mp3")
-    try:
-        final_audio.write_audiofile(tts_path)
-    finally:
-        final_audio.close()
-        for audio_clip in paths:
+    tts_result = synthesize_speech(script, tts_path, voice=voice)
+    subtitles_path = None
+    if tts_result.word_timings and not os.getenv("ASSEMBLY_AI_API_KEY"):
+        SUBTITLES_DIR.mkdir(parents=True, exist_ok=True)
+        sub_file = SUBTITLES_DIR / f"{uuid4()}.srt"
+        sub_file.write_text(word_timings_to_srt(tts_result.word_timings), encoding="utf-8")
+        subtitles_path = str(sub_file)
+    else:
+        sentences = [s for s in script.split(". ") if s.strip()]
+        audio_clip = AudioFileClip(tts_path)
+        try:
+            subtitles_path = generate_subtitles(
+                audio_path=tts_path,
+                sentences=sentences or [script],
+                audio_clips=[audio_clip],
+                voice=voice_prefix,
+            )
+        except Exception as err:
+            emit(f"[-] Error generating subtitles: {err}", "error")
+            subtitles_path = None
+        finally:
             audio_clip.close()
-
-    try:
-        subtitles_path = generate_subtitles(
-            audio_path=tts_path,
-            sentences=sentences,
-            audio_clips=paths,
-            voice=voice_prefix,
-        )
-    except Exception as err:
-        emit(f"[-] Error generating subtitles: {err}", "error")
-        subtitles_path = None
 
     if not subtitles_path:
         raise RuntimeError(

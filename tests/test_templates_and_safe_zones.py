@@ -2,7 +2,13 @@ from pathlib import Path
 
 import pytest
 
-from templates.au_home_services import build_script_prompt, get_template, list_templates
+from templates.au_home_services import (
+    AMAZON_AU_DISCLOSURE,
+    AMAZON_AU_TAG,
+    build_script_prompt,
+    get_template,
+    list_templates,
+)
 import video
 
 
@@ -18,8 +24,18 @@ def test_au_home_services_templates_cover_all_three_pillars_and_constraints():
         assert len(tmpl.callouts) >= 4
         assert tmpl.callouts[0].kind == "hook"
         prompt = build_script_prompt(tmpl)
-        assert tmpl.loop_opener in prompt
+        assert tmpl.loop_closer in prompt
         assert "licensed" in prompt.lower()
+
+    # Short 1 & 2 carry compliant Amazon AU links with mp1-home-22 + disclosure; Short 3 is safety-only
+    for slug in ("aircon-ducted-service", "plumbing-hot-water-leak"):
+        tmpl = get_template(slug)
+        assert tmpl.affiliate_url and f"tag={AMAZON_AU_TAG}" in tmpl.affiliate_url
+        assert AMAZON_AU_DISCLOSURE in tmpl.full_description()
+        assert AMAZON_AU_DISCLOSURE in tmpl.full_pinned_comment()
+
+    elec = get_template("electrical-switchboard-safety")
+    assert elec.affiliate_url is None
 
 
 def test_get_template_raises_key_error_on_unknown_slug():

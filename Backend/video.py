@@ -196,13 +196,36 @@ def parse_srt_entries(srt_path: str) -> List[Tuple[float, float, str]]:
     return entries
 
 
-def prepare_clean_audio(
+def _probe_duration_seconds(path: str) -> float:
+    probe = subprocess.run(
+        [
+            "ffprobe",
+            "-v",
+            "error",
+            "-show_entries",
+            "format=duration",
+            "-of",
+            "default=nw=1:nk=1",
+            path,
+        ],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    try:
+        return float(probe.stdout.strip())
+    except ValueError:
+        return 0.0
+
+
+def prepare_clean_audio_with_offset(
     audio_path: str, output_path: Optional[str] = None
-) -> str:
+) -> Tuple[str, float]:
     """
-    Trim leading dead silence at 0.0s and gently normalize loudness without clipping.
-    Falls back to original audio_path if ffmpeg fails.
+    Trim leading dead silence at 0.0s and normalize loudness to -15 LUFS / -2.0 dBTP.
+    Returns (cleaned_path, trimmed_leading_seconds).
     """
+    raw_dur = _probe_duration_seconds(audio_path)
     target = output_path or str(TEMP_DIR / f"clean-{uuid.uuid4()}.mp3")
     cmd = [
         "ffmpeg",
@@ -210,7 +233,9 @@ def prepare_clean_audio(
         "-i",
         audio_path,
         "-af",
-        "silenceremove=start_periods=1:start_duration=0:start_threshold=-38dB,alimiter=limit=0.92",
+        "silenceremove=start_periods=1:start_duration=0:start_threshold=-40dB,loudnorm=I=-15:TP=-2.0:LRA=9",
+        "-ar",
+        "44100",
         "-c:a",
         "libmp3lame",
         "-b:a",
@@ -219,8 +244,18 @@ def prepare_clean_audio(
     ]
     result = subprocess.run(cmd, capture_output=True, text=True, check=False)
     if result.returncode == 0 and Path(target).exists() and Path(target).stat().st_size > 1024:
-        return target
-    return audio_path
+        clean_dur = _probe_duration_seconds(target)
+        trimmed = max(0.0, raw_dur - clean_dur) if (raw_dur > 0 and clean_dur > 0) else 0.0
+        return target, min(trimmed, 0.5)
+    return audio_path, 0.0
+
+
+def prepare_clean_audio(
+    audio_path: str, output_path: Optional[str] = None
+) -> str:
+    """Trim leading dead silence at 0.0s and normalize loudness (-15 LUFS / -2.0 dBTP)."""
+    cleaned_path, _ = prepare_clean_audio_with_offset(audio_path, output_path=output_path)
+    return cleaned_path
 
 
 def save_video(video_url: str, directory: str = str(TEMP_DIR)) -> str:

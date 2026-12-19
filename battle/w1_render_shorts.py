@@ -1,8 +1,9 @@
-"""Deterministic Week 1 renderer for Aussie Home Upkeep (MP1).
+"""Deterministic Week 1 renderer (v2 — Neural AU Voice + WordBoundary Captions).
 
-Uses local Ollama llama3.1:8b, Pixabay Video API, TikTok AU TTS (en_au_002),
-safe-zone captions + structured callouts, and outputs 3 1080x1920 H.264/AAC MP4s
-to output/w1-aussie-home-upkeep/ without uploading publicly.
+Uses local Ollama llama3.1:8b, Pixabay Video API, Microsoft Edge Neural TTS
+(en-AU-WilliamNeural, rate=+7%, WordBoundary exact captions), -15 LUFS loudnorm,
+safe-zone callout cards, and outputs 3 1080x1920 H.264/AAC MP4s to
+output/w1-aussie-home-upkeep/ without uploading publicly.
 """
 
 from __future__ import annotations
@@ -20,7 +21,7 @@ from uuid import uuid4
 
 import requests
 from dotenv import load_dotenv
-from moviepy import AudioFileClip, concatenate_audioclips
+from moviepy import AudioFileClip
 
 PROJECT_ROOT = Path(__file__).resolve().parents[1]
 BACKEND_DIR = PROJECT_ROOT / "Backend"
@@ -35,39 +36,54 @@ from templates.au_home_services import (  # noqa: E402
     build_script_prompt,
     list_templates,
 )
-from tiktokvoice import tts  # noqa: E402
-from utils import TEMP_DIR  # noqa: E402
+from tts_engine import synthesize_speech, word_timings_to_srt  # noqa: E402
+from utils import SUBTITLES_DIR, TEMP_DIR  # noqa: E402
 from video import (  # noqa: E402
     CalloutOverlay,
     combine_videos,
-    generate_subtitles,
     generate_video,
-    prepare_clean_audio,
+    prepare_clean_audio_with_offset,
     save_video,
 )
 
 OUTPUT_DIR = PROJECT_ROOT / "output" / "w1-aussie-home-upkeep"
 OLLAMA_BASE_URL = os.getenv("OLLAMA_BASE_URL", "http://127.0.0.1:11434").rstrip("/")
 OLLAMA_MODEL = os.getenv("OLLAMA_MODEL", "llama3.1:8b")
-VOICE = "en_au_002"
+NEURAL_VOICE = os.getenv("EDGE_TTS_VOICE", "en-AU-WilliamNeural")
+NEURAL_RATE = os.getenv("EDGE_TTS_RATE", "+7%")
+
+
+def _clean_loop_script(raw: str, template: ShortsTemplate) -> str:
+    """Ensure script is crisp, free of markdown/labels, and ends cleanly on loop_closer without repeating line 1."""
+    cleaned = re.sub(r"\s+", " ", raw.replace("*", "").replace("#", "")).strip().strip('"')
+    # Remove accidental repeated opening sentence after loop_closer
+    closer = template.loop_closer.strip()
+    lower_cleaned = cleaned.lower()
+    lower_closer = closer.lower()
+    idx = lower_cleaned.rfind(lower_closer)
+    if idx != -1 and idx > len(cleaned) // 2:
+        cleaned = cleaned[: idx + len(closer)].rstrip(" .,:;") + "."
+    elif not lower_cleaned.endswith(lower_closer) and not lower_cleaned.endswith(lower_closer + "."):
+        cleaned = cleaned.rstrip(" .,:;") + ". " + closer + "."
+    return cleaned
 
 
 def generate_grounded_script(template: ShortsTemplate) -> Tuple[str, int, int]:
-    """Generate a tight spoken script via local Ollama and return (script, prompt_tokens, eval_tokens)."""
+    """Generate a tight 25-34s spoken script via local Ollama and return (script, prompt_tokens, eval_tokens)."""
     prompt = build_script_prompt(template)
     response = requests.post(
         f"{OLLAMA_BASE_URL}/api/chat",
         json={
             "model": OLLAMA_MODEL,
             "stream": False,
-            "options": {"temperature": 0.35, "num_predict": 220},
+            "options": {"temperature": 0.3, "num_predict": 180},
             "messages": [
                 {
                     "role": "system",
                     "content": (
-                        "You write concise, factual Australian home maintenance YouTube Shorts scripts. "
-                        "Never use markdown, bullet points, titles, emojis, or narrator labels. "
-                        "Return only plain spoken sentences."
+                        "You write crisp, natural Australian home maintenance YouTube Shorts voiceovers. "
+                        "Never use markdown, bullet points, titles, emojis, or speaker labels. "
+                        "Return only natural spoken sentences ready for neural text-to-speech."
                     ),
                 },
                 {"role": "user", "content": prompt},
@@ -78,30 +94,18 @@ def generate_grounded_script(template: ShortsTemplate) -> Tuple[str, int, int]:
     response.raise_for_status()
     payload = response.json()
     raw = (payload.get("message", {}).get("content") or "").strip()
-    # Clean any accidental quotes/newlines/markdown
-    cleaned = re.sub(r"\s+", " ", raw.replace("*", "").replace("#", "")).strip().strip('"')
+    cleaned = _clean_loop_script(raw, template)
     prompt_tokens = int(payload.get("prompt_eval_count") or 0)
     eval_tokens = int(payload.get("eval_count") or 0)
     return cleaned, prompt_tokens, eval_tokens
 
 
-def split_spoken_sentences(script: str) -> List[str]:
-    """Split script into natural spoken chunks <= 240 chars for clean TTS + subtitle timing."""
-    parts = re.split(r"(?<=[.!?])\s+", script.strip())
-    sentences: List[str] = []
-    for part in parts:
-        cleaned = part.strip()
-        if cleaned:
-            sentences.append(cleaned)
-    return sentences
-
-
 def build_timed_callouts(template: ShortsTemplate, total_duration: float) -> List[CalloutOverlay]:
-    """Distribute hook (0.0-3.2s) and checklist/stat callout cards across the Short."""
+    """Distribute hook (0.0-3.0s) and checklist/stat callout cards across the Short."""
     specs = list(template.callouts)
     if not specs:
         return []
-    hook_end = min(3.2, total_duration)
+    hook_end = min(3.0, total_duration)
     overlays = [CalloutOverlay(text=specs[0].text, start=0.0, end=hook_end, kind=specs[0].kind)]
     rest = specs[1:]
     if rest and total_duration > hook_end:
@@ -123,7 +127,7 @@ def sha256_file(path: Path) -> str:
 
 
 def probe_video(path: Path) -> Dict[str, object]:
-    """Collect ffprobe metadata and ffmpeg volumedetect stats."""
+    """Collect ffprobe metadata, ffmpeg volumedetect, and silencedetect stats."""
     probe = subprocess.run(
         [
             "ffprobe",
@@ -148,11 +152,25 @@ def probe_video(path: Path) -> Dict[str, object]:
     )
     mean_vol = re.search(r"mean_volume:\s*([-0-9.]+)\s*dB", vol.stderr)
     max_vol = re.search(r"max_volume:\s*([-0-9.]+)\s*dB", vol.stderr)
+
+    sil = subprocess.run(
+        ["ffmpeg", "-i", str(path), "-af", "silencedetect=noise=-40dB:d=0.35", "-f", "null", "-"],
+        capture_output=True,
+        text=True,
+        check=False,
+    )
+    silence_starts = [float(m) for m in re.findall(r"silence_start:\s*([0-9.]+)", sil.stderr)]
+    silence_durations = [float(m) for m in re.findall(r"silence_duration:\s*([0-9.]+)", sil.stderr)]
+    dead_silence_at_zero = any(s < 0.05 for s in silence_starts)
+
     return {
         "format": info.get("format", {}),
         "streams": info.get("streams", []),
         "mean_volume_db": float(mean_vol.group(1)) if mean_vol else None,
         "max_volume_db": float(max_vol.group(1)) if max_vol else None,
+        "silence_events": len(silence_starts),
+        "silence_durations": silence_durations,
+        "dead_silence_at_0s": dead_silence_at_zero,
     }
 
 
@@ -163,7 +181,6 @@ def render_one(template: ShortsTemplate, used_urls: Set[str]) -> Dict[str, objec
     script, prompt_tokens, eval_tokens = generate_grounded_script(template)
     print(f"[script] ({len(script.split())} words, ollama {prompt_tokens}+{eval_tokens} tokens):\n  {script}")
 
-    # Fetch 5 distinct stock clips from Pixabay (no repeats across the 3 Shorts)
     selected_urls: List[str] = []
     for query in template.search_queries:
         candidates = search_for_stock_videos(
@@ -186,49 +203,40 @@ def render_one(template: ShortsTemplate, used_urls: Set[str]) -> Dict[str, objec
         raise RuntimeError(f"Insufficient distinct Pixabay clips for {template.slug}: {len(selected_urls)}")
 
     print(f"[stock] Downloading {len(selected_urls)} distinct Pixabay clips...")
-    video_paths: List[str] = []
-    for url in selected_urls:
-        video_paths.append(save_video(url))
+    video_paths = [save_video(url) for url in selected_urls]
 
-    # Synthesize AU voiceover sentence by sentence
-    sentences = split_spoken_sentences(script)
-    audio_clips: List[AudioFileClip] = []
-    temp_audio_files: List[str] = []
-    try:
-        for sentence in sentences:
-            seg_path = str(TEMP_DIR / f"{uuid4()}.mp3")
-            tts(sentence, VOICE, filename=seg_path)
-            temp_audio_files.append(seg_path)
-            audio_clips.append(AudioFileClip(seg_path))
-
-        raw_tts_path = str(TEMP_DIR / f"raw-{uuid4()}.mp3")
-        final_audio = concatenate_audioclips(audio_clips)
-        try:
-            final_audio.write_audiofile(raw_tts_path, logger=None)
-        finally:
-            final_audio.close()
-
-        subtitles_path = generate_subtitles(
-            audio_path=raw_tts_path,
-            sentences=sentences,
-            audio_clips=audio_clips,
-            voice="en",
-            max_chars=24,
-        )
-    finally:
-        for clip in audio_clips:
-            clip.close()
-
-    clean_tts_path = prepare_clean_audio(raw_tts_path)
+    # Single-pass neural AU TTS with exact WordBoundary timings
+    raw_tts_path = str(TEMP_DIR / f"edge-{uuid4()}.mp3")
+    tts_res = synthesize_speech(
+        script,
+        raw_tts_path,
+        voice=NEURAL_VOICE,
+        provider="edge",
+        rate=NEURAL_RATE,
+    )
+    clean_tts_path, trimmed_offset = prepare_clean_audio_with_offset(raw_tts_path)
     clean_clip = AudioFileClip(clean_tts_path)
     try:
         audio_duration = float(clean_clip.duration)
     finally:
         clean_clip.close()
 
-    print(f"[audio] Duration: {audio_duration:.2f}s")
-    # Change visual clip every ~3.5s for Shorts pacing / pattern interrupts
-    combined_video_path = combine_videos(video_paths, audio_duration, 3.5, threads=os.cpu_count() or 2)
+    SUBTITLES_DIR.mkdir(parents=True, exist_ok=True)
+    subtitles_path = str(SUBTITLES_DIR / f"{uuid4()}.srt")
+    srt_body = word_timings_to_srt(
+        tts_res.word_timings,
+        max_words=4,
+        max_chars=24,
+        time_offset=trimmed_offset,
+    )
+    Path(subtitles_path).write_text(srt_body, encoding="utf-8")
+
+    print(
+        f"[audio] {tts_res.provider}/{tts_res.voice} ({tts_res.rate}) | "
+        f"dur={audio_duration:.2f}s | words={len(tts_res.word_timings)} | trimmed={trimmed_offset:.3f}s"
+    )
+    # Brisk visual cuts every 2.8s for high Shorts retention
+    combined_video_path = combine_videos(video_paths, audio_duration, 2.8, threads=os.cpu_count() or 2)
 
     callouts = build_timed_callouts(template, audio_duration)
     output_path = OUTPUT_DIR / template.output_filename
@@ -248,7 +256,6 @@ def render_one(template: ShortsTemplate, used_urls: Set[str]) -> Dict[str, objec
     file_hash = sha256_file(output_path)
     probe_info = probe_video(output_path)
 
-    # Extract 3 verification frames (0.5s, mid, near-end)
     frames_dir = OUTPUT_DIR / "frames" / template.slug
     frames_dir.mkdir(parents=True, exist_ok=True)
     dur = float(probe_info["format"].get("duration", audio_duration))
@@ -270,6 +277,11 @@ def render_one(template: ShortsTemplate, used_urls: Set[str]) -> Dict[str, objec
         "output_path": str(output_path),
         "sha256": file_hash,
         "wall_seconds": wall_sec,
+        "tts_provider": tts_res.provider,
+        "tts_voice": tts_res.voice,
+        "tts_rate": tts_res.rate,
+        "word_boundaries": len(tts_res.word_timings),
+        "trimmed_leading_sec": round(trimmed_offset, 3),
         "ollama_prompt_tokens": prompt_tokens,
         "ollama_eval_tokens": eval_tokens,
         "ollama_total_tokens": prompt_tokens + eval_tokens,
@@ -278,10 +290,12 @@ def render_one(template: ShortsTemplate, used_urls: Set[str]) -> Dict[str, objec
         "distinct_stock_clips": len(selected_urls),
         "title": template.title,
         "title_length": len(template.title),
-        "description_summary": template.description_summary,
+        "full_description": template.full_description(),
+        "full_pinned_comment": template.full_pinned_comment(),
         "disclaimer_text": template.disclaimer_text,
+        "affiliate_url": template.affiliate_url,
+        "affiliate_disclosure": template.affiliate_disclosure,
         "hashtags": list(template.hashtags),
-        "pinned_comment": template.pinned_comment,
         "cited_sources": list(template.cited_sources),
         "probe": probe_info,
         "frames": frame_paths,

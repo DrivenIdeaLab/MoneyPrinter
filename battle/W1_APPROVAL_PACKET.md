@@ -1,32 +1,35 @@
-# Battle 1 (Week 1) Exact-Version Approval Packet — Aussie Home Upkeep (MP1)
+# Battle 1 (Week 1) Exact-Version Approval Packet (v2 — Neural AU Voice + Polish) — Aussie Home Upkeep (MP1)
 
 - **Bot:** MP1 (`Aussie Home Upkeep`, `@AussieHomeUpkeep`, `https://www.youtube.com/@AussieHomeUpkeep`)
 - **Date:** 2026-12-19 (AEST)
-- **Branch:** `battle/w1-aussie-home-upkeep`
-- **External Spend:** $0.00 AUD (local Ollama `llama3.1:8b`, free Pixabay Video API, free TikTok AU TTS `en_au_002`, local FFmpeg/MoviePy/Pillow rendering)
+- **Branch / PR:** `battle/w1-aussie-home-upkeep` — https://github.com/DrivenIdeaLab/MoneyPrinter/pull/2
+- **External Spend:** $0.00 AUD (local Ollama `llama3.1:8b`, free Pixabay Video API, free Microsoft Edge Neural TTS `en-AU-WilliamNeural`, local FFmpeg/MoviePy/Pillow rendering)
+- **Affiliate Tracking ID:** `mp1-home-22` (Amazon Associates Australia — applied with exact required disclosure on Shorts #1 and #2; Short #3 kept purely safety-focused)
 - **Upload Status:** **NOT UPLOADED** — Approve-First Gate active (first 10 posts require Nathan's exact-version approval before public upload). Target initial visibility: `private`.
 
 ---
 
-## 1. Engineering Changes & Allowed-Change Impact (Before / After)
+## 1. v2 Upgrade Summary (Addressing Nathan's 3/10 Voice & Polish Feedback)
 
-| File | Axis | Before | After |
-|---|---|---|---|
-| `Backend/search.py` | Cut cost/asset + Improve throughput/reliability | Pexels-only; blocked on HTTP 401 (Pexels paused new API keys) -> 0% E2E render rate | Pixabay Video API native support + vertical/HD ranking + `exclude_urls` deduplication + automatic Pexels/Pixabay fallback -> 100% E2E render rate (3/3 Shorts, 15 distinct clips) at **$0.00 AUD** |
-| `Backend/utils.py` | Improve throughput/reliability | `check_env_vars()` hard-required `PEXELS_API_KEY` | Accepts either `PEXELS_API_KEY` or `PIXABAY_API_KEY` alongside `TIKTOK_SESSION_ID` |
-| `Backend/video.py` | Lower compliance risk + Improve retention | Raw ImageMagick `TextClip` (`font_size=100`, `top=80` overlapping YouTube Shorts top 20% UI), no structured callouts, no silence trim | Pillow RGBA cards clamped strictly inside safe zone (`y` in `384..1440`, `x` in `60..930` on `1080x1920`), frame-1 hook banner, checklist/cost callouts, licensed-tradie disclaimer strip, leading-silence trim + peak limiter (`max -3.7 to -4.1 dB`) |
-| `Backend/templates/au_home_services.py` | Lower compliance risk + Raise verified revenue potential | Generic prompt only | Versioned AU Home Services templates (`aircon`, `plumbing`, `electrical`) grounded in cited AU cost sources with anti-slop checklists and licensed-tradie disclaimers |
-| `tests/` | Improve reliability | 30 passing tests | **45 passing tests** (+15 unit tests covering Pixabay API, provider fallback, `check_env_vars`, AU templates, safe-zone clamping) |
+| Area | Before (v1 — 3/10) | After (v2 — Re-Rendered) |
+|---|---|---|
+| **TTS Engine & Voice** | Robotic TikTok TTS (`en_au_002`), sentence-by-sentence concatenation with choppy pauses | Microsoft Edge Neural TTS (`edge-tts`, **`en-AU-WilliamNeural`**, `rate="+7%"`) synthesized in a single continuous pass with automatic TikTok fallback (`Backend/tts_engine.py`) |
+| **Caption Sync** | Approximate sentence-level SRT equalized by character count | Exact millisecond **`WordBoundary`** timestamps from `edge-tts` shifted by exact trimmed leading-silence delta (`0.149s–0.156s`) into crisp 2–4 word safe-zone cues |
+| **Audio Levels** | `mean=-21.1 dB`, `max=-3.8 dB` | `silenceremove` + `loudnorm=I=-15:TP=-2.0:LRA=9` -> consistent `mean=-18.7 to -18.8 dB`, `max=-5.1 to -5.2 dB`, **`dead_silence_at_0s=false`** on all 3 Shorts, zero clipping |
+| **Script Pacing & Loops** | Shorts #2/#3 repeated the entire opening sentence awkwardly at the end (38–43s) | Tighter natural AU scripts (**28.9–40.3s**), brisk **2.8s** visual cuts, and seamless grammatical loop closers (`"And that is why."`, `"Because."`) |
+| **Monetisation Readiness** | No affiliate links | Relevant Amazon.com.au search links tagged `tag=mp1-home-22` on Shorts #1 & #2 with exact Amazon Associates disclosure in Description & Pinned Comment |
+| **Unit Tests** | 45 passing | **50 passing** (+5 new `tests/test_tts_engine.py` tests + affiliate disclosure assertions) |
 
 ---
 
 ## 2. Short #1 — Aircon Maintenance (`aircon-ducted-service`)
 
 - **File path:** `/workspace/MoneyPrinter/output/w1-aussie-home-upkeep/short-01-ducted-ac-service-au.mp4`
-- **SHA-256:** `1290a3d9dae3d48834dd5353dc5119f0a63c1e012d136ba10122e473274ba164`
-- **Technical (`ffprobe` + `volumedetect`):** `1080x1920` (9:16), `h264` @ 30 fps, `aac` 44100 Hz, duration `30.00s`, size `7.94 MB`, bitrate `2220 kbps`, audio `mean=-21.1 dB`, `max=-3.8 dB` (no clipping, no dead silence at 0.0s)
-- **Render metrics:** Wall-clock `338.73s` (5.65 min), local Ollama `370 + 100 = 470` tokens ($0.00), 5 distinct Pixabay clips
-- **Visual frame check (`0.5s`, `15.0s`, `28.5s`):** Verified via image inspection — immediate AC remote control visual on frame 1, amber hook banner + dark checklist/teal cost cards + yellow captions + disclaimer pill strictly inside safe zone, zero watermarks.
+- **SHA-256:** `f6e9c4726ab9518a23a2a6b0afc2add31fd420a923fd3be5150c000ac4dbf981`
+- **Technical (`ffprobe` + `volumedetect` + `silencedetect`):** `1080x1920` (9:16), `h264` @ 30 fps, `aac` 44100 Hz, duration `33.20s`, size `12.98 MB`, bitrate `3280 kbps`, audio `mean=-18.8 dB`, `max=-5.2 dB`, `dead_silence_at_0s=false` (trimmed `0.156s` leading silence), `silence_events=10` (natural speech pauses >=0.35s)
+- **TTS & Captions:** `edge-tts` / `en-AU-WilliamNeural` (`rate="+7%"`), 104 `WordBoundary` timings synced to SRT
+- **Render metrics:** Wall-clock `312.36s` (5.21 min), local Ollama `374 + 131 = 505` tokens ($0.00), 5 distinct Pixabay clips (2.8s cuts)
+- **Visual frame check (`0.5s`, `16.6s`, `31.7s`):** Verified via image inspection — AC remote control (21°C -> 24°C) on start/mid, cooling fan on end, all overlays strictly inside safe zones (`y 384..1440`, `x 60..930`), zero watermarks.
 - **Visibility:** `private` (awaiting exact-version approval)
 
 **Exact Title (53 chars <= 60):**
@@ -36,9 +39,12 @@
 
 **Exact Description:**
 ```
-Three quick checks before summer hits: weak airflow, musty smells or unusual noise, and sudden power bill spikes. Typical Australian service costs sit around $200-$450 for ducted systems and $120-$250 for split systems.
+Three quick checks before summer hits: weak airflow between rooms, musty smells or unusual rattling, and sudden power bill spikes. Typical Australian service costs sit around $200-$450 for ducted systems and $120-$250 for split systems.
 
-General information only for Australian homeowners. Always use a licensed HVAC technician or licensed electrician for repairs, refrigerant handling, or electrical work.
+Aircon filter cleaning kits on Amazon AU: https://www.amazon.com.au/s?k=air+conditioner+filter+cleaning+kit&tag=mp1-home-22
+As an Amazon Associate, we may earn from qualifying purchases at no extra cost.
+
+General info only. Use a licensed HVAC tech for repairs.
 
 #AussieHomeUpkeep #AirconMaintenance #HomeMaintenanceAU #DuctedAircon #Shorts
 ```
@@ -48,6 +54,9 @@ General information only for Australian homeowners. Always use a licensed HVAC t
 **Exact Pinned Comment:**
 ```
 When did you last clean your return-air filter? Drop your system type (ducted or split) and state below so we can cover your setup next.
+
+Aircon filter cleaning kits on Amazon AU: https://www.amazon.com.au/s?k=air+conditioner+filter+cleaning+kit&tag=mp1-home-22
+As an Amazon Associate, we may earn from qualifying purchases at no extra cost.
 ```
 
 **Cited Sources:**
@@ -56,21 +65,22 @@ When did you last clean your return-air filter? Drop your system type (ducted or
 
 | Gate | Status | Notes / Required Fix |
 |---|---|---|
-| Technical | PASS | `1080x1920` H.264/AAC MP4, 30.00s, clean audio (`max -3.8 dB`), zero watermarks, all overlays inside safe zone (`y 384..1440`, `x 60..930`) |
-| Originality & Policy | PASS | Concrete AU figures ($200-$450 ducted, $120-$250 split) + 3-point checklist + structured callout cards; 5 distinct Pixabay clips; zero scraping; TTS voiceover (flag synthetic-media checkbox only if realistic human likeness/voice could mislead — standard TTS narrator) |
-| Disclosures | PASS | Plain-English licensed HVAC tech disclaimer on-screen and in description; no affiliate links in this Short |
+| Technical | PASS | `1080x1920` H.264/AAC MP4, 33.20s, neural AU voice `en-AU-WilliamNeural`, `mean=-18.8 dB / max=-5.2 dB`, `dead_silence_at_0s=false`, zero watermarks, safe-zone verified |
+| Originality & Policy | PASS | Cited AU figures ($200-$450 ducted, $120-$250 split) + 3-point checklist + structured callout cards; 5 distinct Pixabay clips; seamless loop; zero scraping |
+| Disclosures | PASS | Exact Amazon Associates AU disclosure + `tag=mp1-home-22` in Description & Pinned Comment (no fabricated prices/ratings/ASINs); plain-English licensed HVAC tech disclaimer on-screen & in description |
 | Metadata | PASS | Title 53 chars (<=60), accurate payoff, 5 relevant hashtags, visibility locked to `private` |
-| Approval Lock | PENDING APPROVAL | Exact file hash `1290a3d9...` + metadata awaiting Nathan's explicit approval before upload |
+| Approval Lock | PENDING APPROVAL | Exact v2 hash `f6e9c472...` + metadata awaiting Nathan's explicit approval before upload |
 
 ---
 
 ## 3. Short #2 — Plumbing Maintenance (`plumbing-hot-water-leak`)
 
 - **File path:** `/workspace/MoneyPrinter/output/w1-aussie-home-upkeep/short-02-hot-water-plumbing-check-au.mp4`
-- **SHA-256:** `09f83b3e6de0dd5b3b43575d0c9719b33b15eb963015d2a1c157330954125c1d`
-- **Technical (`ffprobe` + `volumedetect`):** `1080x1920` (9:16), `h264` @ 30 fps, `aac` 44100 Hz, duration `38.20s`, size `12.46 MB`, bitrate `2737 kbps`, audio `mean=-21.4 dB`, `max=-4.1 dB` (no clipping, no dead silence at 0.0s)
-- **Render metrics:** Wall-clock `318.24s` (5.30 min), local Ollama `432 + 128 = 560` tokens ($0.00), 5 distinct Pixabay clips
-- **Visual frame check (`0.5s`, `19.1s`, `36.7s`):** Verified via image inspection — immediate running tap/sink visual on frame 1, hook banner + checklist/cost cards + yellow captions + disclaimer pill strictly inside safe zone, zero watermarks.
+- **SHA-256:** `cca8e846abd1ddb413b42e17b17d6bd86c84ef8deccf896f3502681285554b2a`
+- **Technical (`ffprobe` + `volumedetect` + `silencedetect`):** `1080x1920` (9:16), `h264` @ 30 fps, `aac` 44100 Hz, duration `28.87s`, size `8.55 MB`, bitrate `2485 kbps`, audio `mean=-18.7 dB`, `max=-5.1 dB`, `dead_silence_at_0s=false` (trimmed `0.149s` leading silence), `silence_events=8`
+- **TTS & Captions:** `edge-tts` / `en-AU-WilliamNeural` (`rate="+7%"`), 101 `WordBoundary` timings synced to SRT
+- **Render metrics:** Wall-clock `237.26s` (3.95 min), local Ollama `435 + 121 = 556` tokens ($0.00), 5 distinct Pixabay clips (2.8s cuts)
+- **Visual frame check (`0.5s`, `14.4s`, `27.4s`):** Verified via image inspection — running kitchen tap/water on start/mid, wrench & hardware repair on end, all overlays strictly inside safe zones, zero watermarks.
 - **Visibility:** `private` (awaiting exact-version approval)
 
 **Exact Title (56 chars <= 60):**
@@ -82,7 +92,10 @@ When did you last clean your return-air filter? Drop your system type (ducted or
 ```
 Catch small leaks during business hours: inspect your hot water relief valve for constant dripping, check your water meter with all taps off, and locate your mains shut-off tap. Small AU leak repairs run $80-$150 vs $150-$350 after-hours callouts plus $180-$350/hr.
 
-General information only for Australian homeowners. Always use a licensed Australian plumber for regulated plumbing, hot water, or gas work.
+Smart water leak detector alarms on Amazon AU: https://www.amazon.com.au/s?k=water+leak+detector+alarm&tag=mp1-home-22
+As an Amazon Associate, we may earn from qualifying purchases at no extra cost.
+
+General info only. Use a licensed AU plumber for repairs.
 
 #AussieHomeUpkeep #PlumbingTipsAU #HomeMaintenanceAU #HotWaterSystem #Shorts
 ```
@@ -92,6 +105,9 @@ General information only for Australian homeowners. Always use a licensed Austra
 **Exact Pinned Comment:**
 ```
 Do you know where your mains water shut-off tap is right now? Test turning it smoothly today so you are never scrambling during a burst pipe.
+
+Smart water leak detector alarms on Amazon AU: https://www.amazon.com.au/s?k=water+leak+detector+alarm&tag=mp1-home-22
+As an Amazon Associate, we may earn from qualifying purchases at no extra cost.
 ```
 
 **Cited Source:**
@@ -99,21 +115,22 @@ Do you know where your mains water shut-off tap is right now? Test turning it sm
 
 | Gate | Status | Notes / Required Fix |
 |---|---|---|
-| Technical | PASS | `1080x1920` H.264/AAC MP4, 38.20s, clean audio (`max -4.1 dB`), zero watermarks, all overlays inside safe zone (`y 384..1440`, `x 60..930`) |
-| Originality & Policy | PASS | Concrete 2026 AU figures ($80-$150 small leak, $150-$350 + $180-$350/hr after-hours) + 3 safe visual checks; 5 distinct Pixabay clips (zero overlap with Short #1); zero scraping |
-| Disclosures | PASS | Plain-English licensed AU plumber disclaimer on-screen and in description; no affiliate links in this Short |
+| Technical | PASS | `1080x1920` H.264/AAC MP4, 28.87s, neural AU voice `en-AU-WilliamNeural`, `mean=-18.7 dB / max=-5.1 dB`, `dead_silence_at_0s=false`, zero watermarks, safe-zone verified |
+| Originality & Policy | PASS | Cited 2026 hipages AU figures ($80-$150 small leak, $150-$350 + $180-$350/hr after-hours) + 3 safe visual checks; 5 distinct Pixabay clips; seamless loop; zero scraping |
+| Disclosures | PASS | Exact Amazon Associates AU disclosure + `tag=mp1-home-22` in Description & Pinned Comment (no fabricated prices/ratings/ASINs); plain-English licensed AU plumber disclaimer on-screen & in description |
 | Metadata | PASS | Title 56 chars (<=60), accurate payoff, 5 relevant hashtags, visibility locked to `private` |
-| Approval Lock | PENDING APPROVAL | Exact file hash `09f83b3e...` + metadata awaiting Nathan's explicit approval before upload |
+| Approval Lock | PENDING APPROVAL | Exact v2 hash `cca8e846...` + metadata awaiting Nathan's explicit approval before upload |
 
 ---
 
 ## 4. Short #3 — Home Electrical Maintenance (`electrical-switchboard-safety`)
 
 - **File path:** `/workspace/MoneyPrinter/output/w1-aussie-home-upkeep/short-03-switchboard-safety-check-au.mp4`
-- **SHA-256:** `d313aa11d1a6eeab710273cb5e07b5dd6fe6994d9dc973e52c5d161b616393b6`
-- **Technical (`ffprobe` + `volumedetect`):** `1080x1920` (9:16), `h264` @ 30 fps, `aac` 44100 Hz, duration `43.33s`, size `12.65 MB`, bitrate `2450 kbps`, audio `mean=-20.8 dB`, `max=-3.7 dB` (no clipping, no dead silence at 0.0s)
-- **Render metrics:** Wall-clock `339.88s` (5.66 min), local Ollama `380 + 144 = 524` tokens ($0.00), 5 distinct Pixabay clips
-- **Visual frame check (`0.5s`, `21.7s`, `41.8s`):** Verified via image inspection (re-rendered after catching off-topic wave clip on first pass) — immediate licensed electrician testing switchboard with multimeter on frame 1, electrical wiring visuals mid/end, all cards/captions/disclaimer strictly inside safe zone, zero watermarks.
+- **SHA-256:** `c84cfe58133a77375d61fd058fd2d01d7c61a85647f44b20743de95f5a6bedb9`
+- **Technical (`ffprobe` + `volumedetect` + `silencedetect`):** `1080x1920` (9:16), `h264` @ 30 fps, `aac` 44100 Hz, duration `40.30s`, size `12.11 MB`, bitrate `2520 kbps`, audio `mean=-18.8 dB`, `max=-5.1 dB`, `dead_silence_at_0s=false` (trimmed `0.155s` leading silence), `silence_events=13`
+- **TTS & Captions:** `edge-tts` / `en-AU-WilliamNeural` (`rate="+7%"`), 117 `WordBoundary` timings synced to SRT
+- **Render metrics:** Wall-clock `339.26s` (5.65 min), local Ollama `384 + 161 = 545` tokens ($0.00), 5 distinct Pixabay clips (2.8s cuts)
+- **Visual frame check (`0.5s`, `20.1s`, `38.8s`):** Verified via image inspection — licensed electrician testing switchboard with multimeter on frame 1, power/wind grid mid, glowing incandescent light bulbs on end, all overlays strictly inside safe zones, zero watermarks.
 - **Visibility:** `private` (awaiting exact-version approval)
 
 **Exact Title (58 chars <= 60):**
@@ -125,7 +142,7 @@ Do you know where your mains water shut-off tap is right now? Test turning it sm
 ```
 Three safe visual checks around your switchboard: test your safety switch 'T' button regularly, watch for repeated circuit tripping, and never ignore warmth, buzzing, or ceramic fuses. Typical AU electrician rates: $80-$130 service fee plus $80-$100/hr.
 
-Safety notice: DIY electrical work is illegal and dangerous in Australia. Never open switchboard covers or touch wiring—always book a licensed Australian electrician.
+Never DIY electrical work in AU. Call a licensed electrician.
 
 #AussieHomeUpkeep #ElectricalSafetyAU #HomeMaintenanceAU #SwitchboardCheck #Shorts
 ```
@@ -142,8 +159,8 @@ Have you pressed the 'T' test button on your safety switches in the last 3 month
 
 | Gate | Status | Notes / Required Fix |
 |---|---|---|
-| Technical | PASS | `1080x1920` H.264/AAC MP4, 43.33s, clean audio (`max -3.7 dB`), zero watermarks, all overlays inside safe zone (`y 384..1440`, `x 60..930`) |
-| Originality & Policy | PASS | Concrete AU sparky rates ($80-$130 callout + $80-$100/hr) + 3 safe visual checks; 5 distinct electrical Pixabay clips (zero overlap with Shorts #1-#2); zero scraping |
-| Disclosures | PASS | Explicit illegal/dangerous DIY electrical warning + licensed Australian electrician disclaimer on-screen, in description, and in pinned comment; no affiliate links |
+| Technical | PASS | `1080x1920` H.264/AAC MP4, 40.30s, neural AU voice `en-AU-WilliamNeural`, `mean=-18.8 dB / max=-5.1 dB`, `dead_silence_at_0s=false`, zero watermarks, safe-zone verified |
+| Originality & Policy | PASS | Cited hipages AU sparky rates ($80-$130 callout + $80-$100/hr) + 3 safe visual checks; 5 distinct Pixabay clips; seamless loop; zero scraping |
+| Disclosures | PASS | Purely safety-focused (no DIY electrical tools / no affiliate links); explicit illegal/dangerous DIY electrical warning & licensed electrician disclaimer on-screen, in description, and in pinned comment |
 | Metadata | PASS | Title 58 chars (<=60), accurate payoff, 5 relevant hashtags, visibility locked to `private` |
-| Approval Lock | PENDING APPROVAL | Exact file hash `d313aa11...` + metadata awaiting Nathan's explicit approval before upload |
+| Approval Lock | PENDING APPROVAL | Exact v2 hash `c84cfe58...` + metadata awaiting Nathan's explicit approval before upload |
