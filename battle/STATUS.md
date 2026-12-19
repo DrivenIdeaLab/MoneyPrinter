@@ -3,7 +3,7 @@
 
 ## Current state
 - Phase: awaiting Batch 2 approval (Approve-First Gate — 3 Shorts rendered, visibility: private, NOT uploaded)
-- Branch + PR: battle/w1b2-pipeline-upgrade — PR #3 pending
+- Branch + PR: battle/w1b2-pipeline-upgrade — https://github.com/DrivenIdeaLab/MoneyPrinter/pull/3
 - Last verified run: `uv run python -m compileall Backend` + `uv run pytest` -> 56 passed; 3/3 Batch 2 Shorts passed Publish-Guard + Whisper QC
 
 ## Costs (cumulative this battle)
