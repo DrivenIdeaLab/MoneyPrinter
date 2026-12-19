@@ -318,3 +318,275 @@ def run_publish_guard(
         whisper=whisper_info,
         frames=frames,
     )
+
+
+# --- Quality Bar v2: Strict Copy-Consistency QC & Direct Amazon AU Product Link Validation ---
+
+AMAZON_AU_DP_PATTERN = re.compile(
+    r"^https://www\.amazon\.com\.au/dp/([A-Z0-9]{10})\?tag=mp1-home-22$"
+)
+MAX_TITLE_CHARS = 60
+
+_PILLAR_FORBIDDEN_CARD_TERMS: Dict[str, Tuple[str, ...]] = {
+    "aircon": ("plumber", "plumbing", "cistern", "gutter", "downpipe", "switchboard", "powerboard", "electrician"),
+    "plumbing": ("aircon", "hvac", "ducted", "split system", "switchboard", "powerboard", "electrician", "smoke alarm"),
+    "electrical": ("plumber", "plumbing", "cistern", "gutter", "downpipe", "hvac", "arctick"),
+}
+
+_PILLAR_REQUIRED_DISCLAIMER_TERMS: Dict[str, Tuple[str, ...]] = {
+    "aircon": ("hvac", "arctick", "aircon"),
+    "plumbing": ("plumber",),
+    "electrical": ("electrician",),
+}
+
+_PILLAR_FORBIDDEN_DISCLAIMER_TERMS: Dict[str, Tuple[str, ...]] = {
+    "aircon": ("plumber",),
+    "plumbing": ("hvac", "arctick", "electrician"),
+    "electrical": ("plumber", "hvac", "arctick"),
+}
+
+_WORD_NUMBER_MAP: Dict[str, str] = {
+    "zero": "0",
+    "one": "1",
+    "two": "2",
+    "three": "3",
+    "four": "4",
+    "five": "5",
+    "six": "6",
+    "seven": "7",
+    "eight": "8",
+    "nine": "9",
+    "ten": "10",
+    "fifteen": "15",
+    "twenty": "20",
+    "twenty-five": "25",
+    "twenty five": "25",
+}
+
+
+@dataclass(frozen=True)
+class CopyConsistencyReport:
+    """Automated Quality Bar v2 copy-consistency & affiliate-compliance QC report."""
+
+    slug: str
+    passed: bool
+    failures: List[str] = field(default_factory=list)
+    checks: Dict[str, Any] = field(default_factory=dict)
+
+    def to_dict(self) -> Dict[str, Any]:
+        return asdict(self)
+
+
+def _extract_numeric_tokens(text: str) -> List[str]:
+    """Extract normalized numeric tokens (e.g. '200', '2000', '15', '350') from copy."""
+    cleaned = text.replace(",", "")
+    return re.findall(r"\d+(?:\.\d+)?", cleaned)
+
+
+def _normalize_numeric_corpus(text: str) -> str:
+    """Normalize commas and common spelled-out numbers so script/overlay comparison is fair."""
+    low = text.lower().replace(",", "")
+    for word, digit in _WORD_NUMBER_MAP.items():
+        low = re.sub(rf"\b{re.escape(word)}\b", digit, low)
+    return low
+
+
+def verify_amazon_au_url_live(url: str, *, timeout_s: float = 12.0) -> Tuple[bool, int, str]:
+    """Verify an Amazon AU dp/<ASIN> URL returns HTTP 200 with a product title."""
+    import html as html_lib
+    import urllib.error
+    import urllib.request
+
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": (
+                "Mozilla/5.0 (Windows NT 10.0; Win64; x64) "
+                "AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36"
+            ),
+            "Accept-Language": "en-AU,en;q=0.9",
+        },
+    )
+    import http.client
+
+    status = 0
+    try:
+        with urllib.request.urlopen(req, timeout=timeout_s) as resp:
+            status = int(getattr(resp, "status", 200))
+            try:
+                raw = resp.read()
+            except http.client.IncompleteRead as partial_exc:
+                raw = partial_exc.partial
+            body = raw.decode("utf-8", errors="ignore")
+    except urllib.error.HTTPError as exc:
+        return (False, int(exc.code), f"HTTP {exc.code}")
+    except Exception as exc:
+        return (False, 0, str(exc))
+
+    match = re.search(r'id="productTitle"[^>]*>(.*?)</span>', body, re.S | re.I)
+    title = html_lib.unescape(re.sub(r"\s+", " ", match.group(1)).strip()) if match else ""
+    return (status == 200 and bool(title), status, title)
+
+
+def validate_amazon_au_product_link(
+    url: Optional[str],
+    *,
+    pillar: str,
+    description: str,
+    pinned_comment: str,
+    disclosure: Optional[str],
+    require_direct_dp: bool = True,
+    verify_live: bool = False,
+    timeout_s: float = 12.0,
+) -> Tuple[bool, List[str], Dict[str, Any]]:
+    """Validate Quality Bar v2 Amazon AU affiliate link and disclosure rules."""
+    failures: List[str] = []
+    meta: Dict[str, Any] = {"pillar": pillar, "url": url, "asin": None}
+
+    if pillar == "electrical":
+        if url:
+            failures.append(
+                "Safety-only electrical Short must NOT include an affiliate link."
+            )
+        return (len(failures) == 0, failures, meta)
+
+    if not url:
+        if require_direct_dp:
+            failures.append("Commercial Short is missing a verified Amazon AU dp/<ASIN> link.")
+        return (len(failures) == 0, failures, meta)
+
+    if require_direct_dp:
+        if "/s?" in url or "amazon.com.au/s" in url:
+            failures.append(
+                f"Generic Amazon AU search URL is disallowed under Quality Bar v2: {url}"
+            )
+        match = AMAZON_AU_DP_PATTERN.match(url.strip())
+        if not match:
+            failures.append(
+                "Affiliate URL must match exact format "
+                f"https://www.amazon.com.au/dp/<10-char-ASIN>?tag=mp1-home-22 (got: {url})"
+            )
+        else:
+            meta["asin"] = match.group(1)
+
+    if not disclosure or "amazon associate" not in disclosure.lower():
+        failures.append("Missing plain-English Amazon Associates disclosure.")
+    else:
+        if disclosure not in description:
+            failures.append("Amazon Associates disclosure missing from full description.")
+        if disclosure not in pinned_comment:
+            failures.append("Amazon Associates disclosure missing from full pinned comment.")
+
+    if verify_live and not failures:
+        ok, status, title = verify_amazon_au_url_live(url, timeout_s=timeout_s)
+        meta["live_http_status"] = status
+        meta["live_product_title"] = title
+        if not ok:
+            failures.append(
+                f"Live Amazon AU verification failed for {url} (HTTP {status}: {title})"
+            )
+
+    return (len(failures) == 0, failures, meta)
+
+
+def validate_template_copy_consistency(
+    template: Any,
+    *,
+    existing_slugs: Sequence[str] = (),
+    require_direct_dp: bool = False,
+    verify_live_affiliate: bool = False,
+) -> CopyConsistencyReport:
+    """Run strict Quality Bar v2 copy-consistency QC before any Short renders.
+
+    Catches:
+    1. Duplicate slugs/topics against earlier batches.
+    2. Title length violations (>60 chars).
+    3. Cross-pillar card label mismatches (e.g. 'PLUMBING' label on an aircon Short).
+    4. Wrong or copy-pasted tradie disclaimers for the Short's pillar.
+    5. Script/overlay numeric drift (callout stat numbers missing from script/facts).
+    6. Amazon AU direct dp/<ASIN>?tag=mp1-home-22 & disclosure compliance.
+    """
+    failures: List[str] = []
+    checks: Dict[str, Any] = {}
+
+    # 1. Duplicate topic/slug check
+    dup = template.slug in set(existing_slugs)
+    checks["duplicate_slug"] = not dup
+    if dup:
+        failures.append(f"Duplicate slug '{template.slug}' overlaps an earlier batch.")
+
+    # 2. Title length check
+    title_len = len(template.title)
+    checks["title_chars"] = title_len
+    if title_len > MAX_TITLE_CHARS:
+        failures.append(f"Title exceeds {MAX_TITLE_CHARS} chars ({title_len}): {template.title}")
+
+    # 3. Card label / pillar consistency
+    pillar = template.pillar
+    forbidden_cards = _PILLAR_FORBIDDEN_CARD_TERMS.get(pillar, ())
+    mismatched_cards: List[str] = []
+    for callout in template.callouts:
+        low_text = callout.text.lower()
+        for bad in forbidden_cards:
+            if re.search(rf"\b{re.escape(bad)}\b", low_text):
+                mismatched_cards.append(f"{callout.text!r} (contains {bad!r} on {pillar} Short)")
+    checks["card_label_consistency"] = len(mismatched_cards) == 0
+    if mismatched_cards:
+        failures.append("Mismatched card labels: " + "; ".join(mismatched_cards))
+
+    # 4. Pillar-matched licensed-tradie disclaimer check
+    disc_low = template.disclaimer_text.lower()
+    req_terms = _PILLAR_REQUIRED_DISCLAIMER_TERMS.get(pillar, ())
+    forb_terms = _PILLAR_FORBIDDEN_DISCLAIMER_TERMS.get(pillar, ())
+    has_req = any(term in disc_low for term in req_terms) if req_terms else True
+    bad_disc = [term for term in forb_terms if term in disc_low]
+    checks["disclaimer_consistency"] = has_req and not bad_disc
+    if not has_req:
+        failures.append(
+            f"Disclaimer for '{pillar}' Short must reference one of {req_terms}: {template.disclaimer_text!r}"
+        )
+    if bad_disc:
+        failures.append(
+            f"Copy-pasted/wrong disclaimer on '{pillar}' Short references {bad_disc}: {template.disclaimer_text!r}"
+        )
+
+    # 5. Script/overlay numeric drift check
+    corpus_parts = [template.curated_script or "", template.description_summary, " ".join(template.grounded_facts)]
+    norm_corpus = _normalize_numeric_corpus(" ".join(corpus_parts))
+    drifted_nums: List[str] = []
+    for callout in template.callouts:
+        if callout.kind == "stat":
+            for num in _extract_numeric_tokens(callout.text):
+                if not re.search(rf"\b{re.escape(num)}\b", norm_corpus):
+                    drifted_nums.append(f"{num} in {callout.text!r}")
+    checks["script_overlay_alignment"] = len(drifted_nums) == 0
+    if drifted_nums:
+        failures.append("Script/overlay numeric drift detected: " + ", ".join(drifted_nums))
+
+    # 6. Affiliate link & disclosure validation
+    aff_ok, aff_failures, aff_meta = validate_amazon_au_product_link(
+        template.affiliate_url,
+        pillar=pillar,
+        description=template.full_description(),
+        pinned_comment=template.full_pinned_comment(),
+        disclosure=template.affiliate_disclosure,
+        require_direct_dp=require_direct_dp,
+        verify_live=verify_live_affiliate,
+    )
+    checks["affiliate_validation"] = aff_meta
+    if not aff_ok:
+        failures.extend(aff_failures)
+
+    # 7. Commercial Batch 3+ Shorts must include a clear reason to pick the product
+    if require_direct_dp and pillar != "electrical":
+        reason = getattr(template, "affiliate_reason", None)
+        checks["affiliate_reason_present"] = bool(reason and reason.strip())
+        if not checks["affiliate_reason_present"]:
+            failures.append("Commercial Quality Bar v2 Short must include an honest affiliate_reason.")
+
+    return CopyConsistencyReport(
+        slug=template.slug,
+        passed=len(failures) == 0,
+        failures=failures,
+        checks=checks,
+    )

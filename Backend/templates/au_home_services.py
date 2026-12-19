@@ -43,12 +43,15 @@ class ShortsTemplate:
     affiliate_disclosure: Optional[str] = None
     batch: str = "w1b1"
     curated_script: Optional[str] = None
+    affiliate_reason: Optional[str] = None
+    homelab_scene_jobs: Tuple[str, ...] = ()
 
     def full_description(self) -> str:
         blocks = [self.description_summary]
         if self.affiliate_url and self.affiliate_disclosure:
             label = self.affiliate_label or "Helpful kit on Amazon AU"
-            blocks.append(f"{label}: {self.affiliate_url}\n{self.affiliate_disclosure}")
+            reason_line = f"Why we picked it: {self.affiliate_reason}\n" if self.affiliate_reason else ""
+            blocks.append(f"{label}: {self.affiliate_url}\n{reason_line}{self.affiliate_disclosure}")
         blocks.append(self.disclaimer_text)
         blocks.append(" ".join(self.hashtags))
         return "\n\n".join(blocks)
@@ -56,10 +59,11 @@ class ShortsTemplate:
     def full_pinned_comment(self) -> str:
         if self.affiliate_url and self.affiliate_disclosure:
             label = self.affiliate_label or "Amazon AU link"
+            reason_line = f"Why we picked it: {self.affiliate_reason}\n" if self.affiliate_reason else ""
             return (
                 f"{self.pinned_comment}\n\n"
                 f"{label}: {self.affiliate_url}\n"
-                f"{self.affiliate_disclosure}"
+                f"{reason_line}{self.affiliate_disclosure}"
             )
         return self.pinned_comment
 
@@ -429,6 +433,292 @@ AU_HOME_SERVICES_TEMPLATES: Dict[str, ShortsTemplate] = {
             "vacuumed every 6 months to clear dust. In Queensland, all homes need interconnected "
             "photoelectric alarms in every bedroom and hallway by 1 January 2027. Never touch "
             "hardwired 240 volt wiring yourself. Always use a licensed Australian electrician. So"
+        ),
+    ),
+    "plumbing-blocked-gutters": ShortsTemplate(
+        slug="plumbing-blocked-gutters",
+        pillar="plumbing",
+        batch="w1b3",
+        output_filename="short-07-blocked-gutters-au.mp4",
+        subject="Blocked roof gutters and downpipes before Australian summer storm season",
+        target_seconds=(24, 34),
+        hook_text="CLEAN GUTTERS BEFORE STORMS",
+        callouts=(
+            CalloutSpec("CLEAN GUTTERS BEFORE STORMS", kind="hook"),
+            CalloutSpec("AU GUTTER CLEAN: $100-$600", kind="stat"),
+            CalloutSpec("RATE: $4-$7 PER METRE", kind="stat"),
+            CalloutSpec("CHECK DOWNPIPES & LEAF GUARDS", kind="checklist"),
+            CalloutSpec("PREVENT ROOF OVERFLOW DAMAGE", kind="checklist"),
+        ),
+        disclaimer_text="General info only. Use a licensed AU plumber for roof drainage repairs.",
+        cited_sources=(
+            "https://hipages.com.au/discover/how-much-does-gutter-cleaning-cost",
+        ),
+        search_queries=(
+            "rain roof gutter",
+            "storm rain house",
+            "leaves roof",
+            "house exterior rain",
+        ),
+        title="Blocked Gutters Before Storm Season? (AU Cost Check)",
+        description_summary=(
+            "One heavy Aussie summer storm can turn leaf-packed gutters into roof overflow and ceiling "
+            "water damage. According to hipages, whole-house gutter cleaning in Australia typically "
+            "costs $100-$600 (about $4-$7 per metre). Clear downpipes early or fit corrugated leaf "
+            "mesh before wet season hits."
+        ),
+        hashtags=(
+            "#AussieHomeUpkeep",
+            "#GutterCleaningAU",
+            "#StormPrepAU",
+            "#HomeMaintenanceAU",
+            "#Shorts",
+        ),
+        pinned_comment=(
+            "When did you last check your gutters and downpipes before storm season? "
+            "Tell us your state and roof type below."
+        ),
+        loop_opener="one Aussie summer downpour into a blocked gutter can push water straight back into your roof cavity.",
+        loop_closer="Because",
+        grounded_facts=(
+            "Whole-house gutter cleaning in Australia typically costs $100 to $600 (hipages 2026).",
+            "Gutter cleaners in Australia typically charge around $4 to $7 per metre or $200 to $250 per hour (hipages 2026).",
+            "Gum leaves and twigs trap rainwater in gutters and downpipes, causing overflow into eaves and roof cavities during storms.",
+            "For steep roofs, two-storey homes, or damaged roof drainage, use a licensed Australian roof plumber or insured cleaner.",
+        ),
+        affiliate_label="4mm Corrugated Gutter Guard Kit (Windspray) on Amazon AU",
+        affiliate_url=f"https://www.amazon.com.au/dp/B0DHGJ4TGG?tag={AMAZON_AU_TAG}",
+        affiliate_reason=(
+            "Sized for Australian corrugated roofs with 4mm mesh to keep gum leaves out of gutters "
+            "while letting heavy storm runoff flow freely."
+        ),
+        affiliate_disclosure=AMAZON_AU_DISCLOSURE,
+        homelab_scene_jobs=(
+            "mp1-short07-scene01-frame1",
+            "mp1-short07-scene02",
+            "mp1-short07-scene03",
+        ),
+        curated_script=(
+            "One Aussie summer downpour into a blocked gutter can push water straight back into your "
+            "roof cavity. According to hipages, a full Australian gutter clean typically runs 100 to "
+            "600 dollars, or about 4 to 7 dollars per metre. Clear gum leaves out of downpipes before "
+            "storm season, or fit fine gutter guard mesh so rain flows freely. Never risk a slippery "
+            "two-storey roof yourself—call a licensed Australian roof plumber for drainage repairs. Because"
+        ),
+    ),
+    "plumbing-chemical-drain-cleaners": ShortsTemplate(
+        slug="plumbing-chemical-drain-cleaners",
+        pillar="plumbing",
+        batch="w1b3",
+        output_filename="short-08-chemical-drain-cleaners-au.mp4",
+        subject="Why harsh chemical drain cleaners damage AU pipes and what to use instead",
+        target_seconds=(24, 34),
+        hook_text="SKIP HARSH DRAIN CHEMICALS",
+        callouts=(
+            CalloutSpec("SKIP HARSH DRAIN CHEMICALS", kind="hook"),
+            CalloutSpec("AU DRAIN CLEAR: $200-$2,000", kind="stat"),
+            CalloutSpec("CHEMICAL HEAT WARPS PVC PIPES", kind="checklist"),
+            CalloutSpec("USE A STAINLESS HAIR CATCHER", kind="checklist"),
+            CalloutSpec("CALL A PLUMBER FOR DEEP CLOGS", kind="checklist"),
+        ),
+        disclaimer_text="General info only. Use a licensed AU plumber for recurring drain clogs.",
+        cited_sources=(
+            "https://hipages.com.au/article/how_much_does_it_cost_to_clear_a_blocked_drain",
+        ),
+        search_queries=(
+            "bathroom shower drain",
+            "sink pipe plumbing",
+            "water draining sink",
+            "plumber pipe wrench",
+        ),
+        title="Stop Pouring Chemical Drain Cleaners Down Aussie Pipes",
+        description_summary=(
+            "Caustic chemical drain cleaners generate intense heat that can warp PVC traps and corrode "
+            "older pipes without clearing deep clogs. According to hipages, clearing a blocked drain "
+            "in Australia starts around $200 and can reach $2,000 if damaged piping needs replacement. "
+            "Catch hair at the grate first and call a licensed AU plumber for persistent blockages."
+        ),
+        hashtags=(
+            "#AussieHomeUpkeep",
+            "#PlumbingTipsAU",
+            "#BlockedDrain",
+            "#HomeMaintenanceAU",
+            "#Shorts",
+        ),
+        pinned_comment=(
+            "Have you switched to a stainless hair catcher or mechanical snake yet? "
+            "Drop your best clog-prevention tip below."
+        ),
+        loop_opener="pouring harsh chemical drain cleaner down a slow shower can turn a two hundred dollar clog into a two thousand dollar pipe repair.",
+        loop_closer="And that is why",
+        grounded_facts=(
+            "According to hipages (2026), clearing a blocked drain in Australia typically costs $200 to $2,000.",
+            "Simple kitchen or bathroom drain clearing starts around $200, while replacing damaged drainage piping can reach $2,000 (hipages 2026).",
+            "Caustic chemical drain cleaners create exothermic heat that can soften PVC traps and rarely clear dense hair or tree-root blockages.",
+            "A stainless steel drain hair catcher stops shower clogs above the grate; call a licensed Australian plumber for recurring or deep blockages.",
+        ),
+        affiliate_label="OXO Good Grips Stainless Steel Hair Catch Drain Protector on Amazon AU",
+        affiliate_url=f"https://www.amazon.com.au/dp/B09ZBN1XCG?tag={AMAZON_AU_TAG}",
+        affiliate_reason=(
+            "Rust-resistant stainless steel mesh catches shower hair above the grate before clogs form, "
+            "so you skip harsh drain chemicals."
+        ),
+        affiliate_disclosure=AMAZON_AU_DISCLOSURE,
+        homelab_scene_jobs=(
+            "mp1-short08-scene01-frame1",
+            "mp1-short08-scene02",
+            "mp1-short08-scene03",
+        ),
+        curated_script=(
+            "Pouring harsh chemical drain cleaner down a slow shower can turn a 200 dollar clog into "
+            "a 2,000 dollar pipe repair. According to hipages, clearing a blocked drain in Australia "
+            "starts around 200 dollars, but replacing damaged piping can hit 2,000 dollars. Caustic "
+            "chemicals generate heat that warps PVC traps without clearing deep hair build-up. Drop a "
+            "stainless steel hair catcher over the grate instead, and call a licensed Australian "
+            "plumber if water keeps backing up. And that is why"
+        ),
+    ),
+    "aircon-draught-sealing": ShortsTemplate(
+        slug="aircon-draught-sealing",
+        pillar="aircon",
+        batch="w1b3",
+        output_filename="short-09-aircon-draught-sealing-au.mp4",
+        subject="Stop paying to air-condition the street with AU door and window draught sealing",
+        target_seconds=(24, 34),
+        hook_text="STOP COOLING THE STREET",
+        callouts=(
+            CalloutSpec("STOP COOLING THE STREET", kind="hook"),
+            CalloutSpec("DRAUGHT SEALING: 15-25% SAVED", kind="stat"),
+            CalloutSpec("CHECK DAYLIGHT UNDER DOORS", kind="checklist"),
+            CalloutSpec("SEAL WINDOWS & SKIRTING GAPS", kind="checklist"),
+            CalloutSpec("LESS LOAD ON YOUR AIRCON", kind="checklist"),
+        ),
+        disclaimer_text="General info only. Use a licensed HVAC tech for aircon repairs.",
+        cited_sources=(
+            "https://www.energy.gov.au/households/insulation-and-draught-proofing",
+        ),
+        search_queries=(
+            "door sunlight gap",
+            "air conditioner living room",
+            "window frame home",
+            "modern house interior",
+        ),
+        title="Stop Cooling the Street: 15-25% AU Draught Sealing Fix",
+        description_summary=(
+            "If you can see daylight under your front door, you are paying to air-condition the street. "
+            "The Australian Government's energy.gov.au (citing CSIRO) notes that sealing household "
+            "draughts around doors, windows, and skirting boards can cut heat loss by 15% to 25% and "
+            "keep hot outside air out in summer so your aircon works far less."
+        ),
+        hashtags=(
+            "#AussieHomeUpkeep",
+            "#EnergySavingAU",
+            "#AirconTipsAU",
+            "#DraughtSealing",
+            "#Shorts",
+        ),
+        pinned_comment=(
+            "Try the daylight test under your front and back doors tonight—how big is the gap? "
+            "Let us know below."
+        ),
+        loop_opener="if you can see daylight under your front door, you are literally paying to air-condition the street.",
+        loop_closer="Remember,",
+        grounded_facts=(
+            "Australian Government energy.gov.au (citing CSIRO): sealing gaps and draughts around the home can reduce heat loss by 15% to 25% in winter and block warm outside air in summer.",
+            "Key draught leak spots: under external doors, around window frames, skirting boards, floorboards, and unused vents.",
+            "A simple under-door draught stopper seal strip takes minutes to fit and reduces runtime load on your air conditioner.",
+            "Use a licensed HVAC technician for air conditioner faults or refrigerant servicing.",
+        ),
+        affiliate_label="Under-Door Draft Stopper Seal Strip Sweep on Amazon AU",
+        affiliate_url=f"https://www.amazon.com.au/dp/B0BYJ1THH5?tag={AMAZON_AU_TAG}",
+        affiliate_reason=(
+            "Simple peel-and-stick under-door sweep seals wide bottom door gaps in minutes to keep "
+            "cooled air inside and hot summer draughts out."
+        ),
+        affiliate_disclosure=AMAZON_AU_DISCLOSURE,
+        homelab_scene_jobs=(
+            "mp1-short09-scene01-frame1",
+            "mp1-short09-scene02",
+            "mp1-short09-scene03",
+        ),
+        curated_script=(
+            "If you can see daylight under your front door, you are literally paying to air-condition "
+            "the street. Australia's energy dot gov dot au, citing CSIRO, says sealing household "
+            "draughts can cut heat loss by 15 to 25 percent in winter and block hot outside air all "
+            "summer. Check under external doors, around window frames, and along skirting boards. "
+            "Fitting an under-door seal strip takes minutes and eases the load on your aircon—and use "
+            "a licensed HVAC tech for any aircon faults. Remember,"
+        ),
+    ),
+    "electrical-powerboard-overload": ShortsTemplate(
+        slug="electrical-powerboard-overload",
+        pillar="electrical",
+        batch="w1b3",
+        output_filename="short-10-powerboard-overload-au.mp4",
+        subject="The powerboard mistake behind Australian house fires (safety-only)",
+        target_seconds=(24, 34),
+        hook_text="STOP DAISY-CHAINING BOARDS",
+        callouts=(
+            CalloutSpec("STOP DAISY-CHAINING BOARDS", kind="hook"),
+            CalloutSpec("350+ NSW ELECTRICAL FIRES/YR", kind="stat"),
+            CalloutSpec("USE BUILT-IN OVERLOAD SWITCH", kind="checklist"),
+            CalloutSpec("STAND ON SIDE TO BLOCK DUST", kind="checklist"),
+            CalloutSpec("SPARKY: $80-$130 + $80-$100/HR", kind="stat"),
+        ),
+        disclaimer_text="Safety info only. DIY electrical work is illegal in AU—use a licensed electrician.",
+        cited_sources=(
+            "https://www.fire.nsw.gov.au/fire-safety/home-fire-safety/topics/electrical-power-boards",
+            "https://hipages.com.au/discover/how-much-does-an-electrician-cost",
+        ),
+        search_queries=(
+            "power strip plugs",
+            "electrical outlet wall",
+            "electrician testing",
+            "home safety check",
+        ),
+        title="The Powerboard Mistake Behind 350+ NSW Fires a Year",
+        description_summary=(
+            "Fire and Rescue NSW reports over 350 residential house fires in NSW each year are started "
+            "by electrical faults, with overloaded power boards a major culprit. Never piggyback double "
+            "adapters, only use boards with built-in overload safety switches, stand them on their side "
+            "to stop dust collecting in unused sockets, and hire a licensed AU electrician (typically "
+            "$80-$130 callout + $80-$100/hr via hipages) to add extra wall power points."
+        ),
+        hashtags=(
+            "#AussieHomeUpkeep",
+            "#ElectricalSafetyAU",
+            "#FireSafetyAU",
+            "#HomeSafetyAU",
+            "#Shorts",
+        ),
+        pinned_comment=(
+            "Check behind your TV and desk today—any piggybacked double adapters or dusty boards "
+            "lying flat? Always use a licensed Australian electrician for extra wall power points."
+        ),
+        loop_opener="plugging a double adapter into an already full powerboard is one of the fastest ways to overheat a home circuit.",
+        loop_closer="So remember,",
+        grounded_facts=(
+            "Fire and Rescue NSW: over 350 residential house fires are started by electrical faults in NSW each year.",
+            "FRNSW tips: never overload power boards, only use boards with built-in safety switches/overload circuit breakers, keep them ventilated, and stand power boards on their side to prevent dust build-up in unused points.",
+            "Typical Australian licensed electrician rates sit around $80 to $130 callout plus $80 to $100 per hour (hipages).",
+            "DIY fixed electrical wiring is illegal in Australia—always hire a licensed Australian electrician to install extra wall power points.",
+        ),
+        affiliate_label=None,
+        affiliate_url=None,
+        affiliate_reason=None,
+        affiliate_disclosure=None,
+        homelab_scene_jobs=(
+            "mp1-short10-scene01-frame1",
+            "mp1-short10-scene02",
+            "mp1-short10-scene03",
+        ),
+        curated_script=(
+            "Plugging a double adapter into an already full powerboard is one of the fastest ways to "
+            "overheat a home circuit. Fire and Rescue New South Wales reports over 350 residential "
+            "house fires start from electrical faults in New South Wales every year. Use only power "
+            "boards with a built-in overload switch, stand them on their side so dust stays out of "
+            "unused sockets, and never daisy-chain boards. Need more outlets? An Australian sparky "
+            "typically runs 80 to 130 dollars callout plus 80 to 100 an hour—never DIY wiring. So remember,"
         ),
     ),
 }
