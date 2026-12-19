@@ -3,7 +3,7 @@
 
 ## Current state
 - Phase: verifying (audit done; E2E video blocked only by missing PEXELS_API_KEY)
-- Branch + PR: battle/b0-audit — PR_URL_PENDING
+- Branch + PR: battle/b0-audit — https://github.com/DrivenIdeaLab/MoneyPrinter/pull/1
 - Last verified run: `uv run pytest` -> 30 passed (after 1-line test fix); queue job aa06e24f ran API->Postgres->worker->Ollama script, failed "No videos found to download." (Pexels 401, no key)
 
 ## Costs (cumulative this battle)
