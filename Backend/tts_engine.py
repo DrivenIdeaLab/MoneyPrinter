@@ -14,6 +14,7 @@ from tiktokvoice import tts as tiktok_tts
 DEFAULT_TTS_PROVIDER = "edge"
 DEFAULT_EDGE_VOICE = "en-AU-WilliamNeural"
 DEFAULT_EDGE_RATE = "+7%"
+DEFAULT_EDGE_PITCH = "+0Hz"
 
 VOICE_ALIASES = {
     "en_au_002": "en-AU-WilliamNeural",
@@ -64,8 +65,14 @@ def resolve_edge_rate(rate: Optional[str] = None) -> str:
     return candidate or DEFAULT_EDGE_RATE
 
 
+def resolve_edge_pitch(pitch: Optional[str] = None) -> str:
+    """Resolve edge-tts pitch adjustment string (e.g. +1Hz, +0Hz, -2Hz)."""
+    candidate = (pitch if pitch is not None else os.getenv("EDGE_TTS_PITCH", DEFAULT_EDGE_PITCH)).strip()
+    return candidate or DEFAULT_EDGE_PITCH
+
+
 async def _stream_edge_tts(
-    text: str, output_path: str, voice: str, rate: str
+    text: str, output_path: str, voice: str, rate: str, pitch: str = DEFAULT_EDGE_PITCH
 ) -> List[WordTiming]:
     import edge_tts
 
@@ -73,6 +80,7 @@ async def _stream_edge_tts(
         text=text,
         voice=voice,
         rate=rate,
+        pitch=pitch,
         boundary="WordBoundary",
     )
     timings: List[WordTiming] = []
@@ -108,11 +116,15 @@ def synthesize_edge_tts(
     output_path: str,
     voice: Optional[str] = None,
     rate: Optional[str] = None,
+    pitch: Optional[str] = None,
 ) -> TTSResult:
     """Synthesize speech with Microsoft Edge Neural TTS and return exact word timings."""
     resolved_voice = resolve_edge_voice(voice)
     resolved_rate = resolve_edge_rate(rate)
-    timings = asyncio.run(_stream_edge_tts(text, output_path, resolved_voice, resolved_rate))
+    resolved_pitch = resolve_edge_pitch(pitch)
+    timings = asyncio.run(
+        _stream_edge_tts(text, output_path, resolved_voice, resolved_rate, resolved_pitch)
+    )
     log(
         f"[+] edge-tts synthesized {len(timings)} words with {resolved_voice} (rate={resolved_rate})",
         "success",
@@ -133,6 +145,7 @@ def synthesize_speech(
     *,
     provider: Optional[str] = None,
     rate: Optional[str] = None,
+    pitch: Optional[str] = None,
 ) -> TTSResult:
     """
     Synthesize speech using edge-tts by default with automatic fallback to TikTok TTS.
@@ -150,7 +163,7 @@ def synthesize_speech(
         )
 
     try:
-        return synthesize_edge_tts(text=text, output_path=output_path, voice=voice, rate=rate)
+        return synthesize_edge_tts(text=text, output_path=output_path, voice=voice, rate=rate, pitch=pitch)
     except Exception as exc:
         if chosen == "edge_strict":
             raise
