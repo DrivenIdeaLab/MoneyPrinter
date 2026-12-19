@@ -44,3 +44,9 @@ ollama pull llama3.1:8b
 
 - If ImageMagick is not discovered automatically, set `IMAGEMAGICK_BINARY` explicitly.
 - New architecture uses a database-backed job queue. In Docker, use Postgres via `DATABASE_URL`.
+## Broadcast Shorts Engine, Kinetic Captions & Automated QC (W1 Batch 2)
+
+- `EDGE_TTS_PITCH` (optional, default `+0Hz`): Pitch prosody adjustment for `edge-tts` neural voices (e.g., `+1Hz`).
+- **Kinetic Word-Highlighted Captions (`Backend/captions.py`):** Generates ASS subtitles from `edge-tts` `WordBoundary` timestamps with gold active-word highlighting strictly inside YouTube Shorts UI safe zones (`x=60..930`, `y=384..1440`).
+- **FFmpeg Broadcast Compositor (`Backend/visuals.py`):** Pure FFmpeg filtergraph replacing slow frame-by-frame Python MoviePy compositing — supports alternating Ken Burns pan/tilt motion, `xfade` transitions, subtle vignette scrim, step-badged safe-zone callout cards, animated safe-zone progress bar, disclaimer strip, and `libass` subtitle burn-in (~0.53 min/asset on CPU vs ~4.94 min/asset previously).
+- **Automated Publish-Guard & Whisper QC (`Backend/qc.py`):** Validates `ffprobe` specs (`1080x1920`, H.264/AAC, 20–45s), FFmpeg `volumedetect`/`silencedetect` (`dead_silence_at_0s=false`), SHA-256 hash, 3-frame visual extraction, and local CPU `faster-whisper` (`base.en`, `float32`, $0 external spend) transcript accuracy (`>=85%`).
