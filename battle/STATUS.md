@@ -3,7 +3,7 @@
 
 ## Current state
 - Phase: awaiting approval (Approve-First Gate — 3 Shorts rendered & verified, NOT uploaded publicly)
-- Branch + PR: battle/w1-aussie-home-upkeep — PR_LINK_PENDING
+- Branch + PR: battle/w1-aussie-home-upkeep — https://github.com/DrivenIdeaLab/MoneyPrinter/pull/2
 - Last verified run: `uv run python -m compileall Backend` + `uv run pytest` -> 45 passed; 3/3 Shorts rendered to `output/w1-aussie-home-upkeep/`
 
 ## Costs (cumulative this battle)
