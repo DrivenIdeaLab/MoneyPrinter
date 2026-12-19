@@ -21,6 +21,7 @@ from typing import List, Optional, Sequence, Tuple
 
 from PIL import Image, ImageDraw, ImageFont
 
+from homelab_assets import HomelabSceneResolution, load_homelab_scene_assets
 from logstream import log
 from video import (
     CalloutOverlay,
@@ -38,6 +39,47 @@ from video import (
 XFADE_TRANSITIONS: Tuple[str, ...] = ("fade", "smoothleft", "wipeleft", "smoothup")
 DEFAULT_XFADE_DURATION = 0.25
 DEFAULT_CLIP_PACE_SECONDS = 3.0
+DEFAULT_FRAME1_CLEAR_SECONDS = 1.0
+IMAGE_EXTENSIONS = frozenset({".png", ".jpg", ".jpeg", ".webp"})
+
+
+def is_image_asset(path: str) -> bool:
+    """Return True if media path is a still image (e.g. NanoBanana3 PNG/JPG)."""
+    return Path(path).suffix.lower() in IMAGE_EXTENSIONS
+
+
+def resolve_callout_window(
+    callout: CalloutOverlay,
+    *,
+    frame1_visual_proof: bool = True,
+    frame1_clear_seconds: float = DEFAULT_FRAME1_CLEAR_SECONDS,
+) -> Tuple[float, float]:
+    """Return (start, end) for a callout overlay, keeping Frame 1 (0..1s) unobstructed.
+
+    Quality Bar v2 requires opening immediately on photorealistic visual proof in
+    seconds 0-1 with no chapter or text card covering Frame 1.
+    """
+    start = float(callout.start)
+    end = float(callout.end)
+    if frame1_visual_proof and start < frame1_clear_seconds:
+        start = max(start, float(frame1_clear_seconds))
+        if end <= start:
+            end = start + 0.75
+    return (start, end)
+
+
+def resolve_render_media(
+    homelab_job_ids: Sequence[str],
+    fallback_clips: Sequence[str],
+    *,
+    artifacts_dir: Optional[str] = None,
+) -> HomelabSceneResolution:
+    """Resolve ordered render media from MoneyPrinter-Lab artifacts with stock fallback."""
+    return load_homelab_scene_assets(
+        homelab_job_ids,
+        artifacts_dir=artifacts_dir,
+        fallback_clips=fallback_clips,
+    )
 
 
 @dataclass(frozen=True)
@@ -55,6 +97,8 @@ class RenderSpec:
     xfade_duration: float = DEFAULT_XFADE_DURATION
     crf: int = 20
     preset: str = "fast"
+    frame1_visual_proof: bool = True
+    frame1_clear_seconds: float = DEFAULT_FRAME1_CLEAR_SECONDS
 
 
 def _probe_duration(media_path: str) -> float:
@@ -298,7 +342,10 @@ def render_broadcast_short(spec: RenderSpec) -> str:
         # [n_clips+3..] = callout PNGs
         cmd: List[str] = ["ffmpeg", "-y", "-hide_banner", "-loglevel", "error"]
         for clip_path in spec.clip_paths:
-            cmd.extend(["-stream_loop", "-1", "-t", f"{per_clip_dur:.3f}", "-i", clip_path])
+            if is_image_asset(clip_path):
+                cmd.extend(["-loop", "1", "-t", f"{per_clip_dur:.3f}", "-i", clip_path])
+            else:
+                cmd.extend(["-stream_loop", "-1", "-t", f"{per_clip_dur:.3f}", "-i", clip_path])
 
         audio_idx = n_clips
         scrim_idx = n_clips + 1
@@ -340,9 +387,14 @@ def render_broadcast_short(spec: RenderSpec) -> str:
             x_pos = max(SAFE_ZONE_LEFT, min(x_pos, SAFE_ZONE_RIGHT - cw))
             y_pos = SAFE_ZONE_TOP + 20
             out_label = f"vc{idx}"
+            c_start, c_end = resolve_callout_window(
+                callout,
+                frame1_visual_proof=spec.frame1_visual_proof,
+                frame1_clear_seconds=spec.frame1_clear_seconds,
+            )
             filter_parts.append(
                 f"[{current_label}][{inp_idx}:v]overlay={x_pos}:{y_pos}:"
-                f"enable='between(t,{callout.start:.3f},{callout.end:.3f})'[{out_label}]"
+                f"enable='between(t,{c_start:.3f},{c_end:.3f})'[{out_label}]"
             )
             current_label = out_label
 
